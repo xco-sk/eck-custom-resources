@@ -48,13 +48,28 @@ func VerifyIndexEmpty(esClient *elasticsearch.Client, indexName string) (bool, e
 
 	// Pointer distinguishes an absent "count" from a legitimate zero.
 	var jsonResponse struct {
-		Count *int64 `json:"count"`
+		Count  *int64 `json:"count"`
+		Shards struct {
+			Total      int  `json:"total"`
+			Successful int  `json:"successful"`
+			Failed     *int `json:"failed"`
+		} `json:"_shards"`
 	}
 	if decodeErr := json.NewDecoder(countResponse.Body).Decode(&jsonResponse); decodeErr != nil {
 		return false, decodeErr
 	}
 	if jsonResponse.Count == nil {
 		return false, fmt.Errorf("unexpected _count response for index %q: missing \"count\" field", indexName)
+	}
+
+	// A partial count can be zero even when a failed shard contains documents.
+	shards := jsonResponse.Shards
+	if shards.Failed == nil {
+		return false, fmt.Errorf("unexpected _count response for index %q: missing _shards.failed", indexName)
+	}
+	if *shards.Failed != 0 || shards.Total <= 0 || shards.Successful != shards.Total {
+		return false, fmt.Errorf("incomplete _count for index %q: %d of %d shards successful, %d failed",
+			indexName, shards.Successful, shards.Total, *shards.Failed)
 	}
 
 	return *jsonResponse.Count == 0, nil

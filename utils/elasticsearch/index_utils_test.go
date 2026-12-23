@@ -41,8 +41,13 @@ func TestVerifyIndexEmpty(t *testing.T) {
 		want    bool
 		wantErr bool
 	}{
-		{"empty index", 200, `{"count":0}`, true, false},
-		{"non-empty index", 200, `{"count":5}`, false, false},
+		{"empty index", 200, `{"count":0,"_shards":{"total":3,"successful":3,"failed":0}}`, true, false},
+		{"non-empty index", 200, `{"count":5,"_shards":{"total":3,"successful":3,"failed":0}}`, false, false},
+		{"partial shard failure", 200, `{"count":0,"_shards":{"total":3,"successful":2,"failed":1}}`, false, true},
+		{"incomplete count", 200, `{"count":0,"_shards":{"total":3,"successful":2,"failed":0}}`, false, true},
+		{"missing shard stats", 200, `{"count":0}`, false, true},
+		{"missing failed count", 200, `{"count":0,"_shards":{"total":3,"successful":3}}`, false, true},
+		{"zero shards", 200, `{"count":0,"_shards":{"total":0,"successful":0,"failed":0}}`, false, true},
 		{"index_not_found 404 (issue #79 panic)", 404, `{"error":{"type":"index_not_found_exception"},"status":404}`, false, true},
 		{"auth failure 403", 403, `{"error":{"type":"security_exception"},"status":403}`, false, true},
 		{"200 but no count field", 200, `{}`, false, true},
@@ -61,7 +66,7 @@ func TestVerifyIndexEmpty(t *testing.T) {
 			if !tc.wantErr && err != nil {
 				t.Errorf("unexpected error: %v", err)
 			}
-			if !tc.wantErr && got != tc.want {
+			if got != tc.want {
 				t.Errorf("empty = %v, want %v", got, tc.want)
 			}
 		})
