@@ -11,7 +11,7 @@ import (
 func DeleteSnapshotLifecyclePolicy(esClient *elasticsearch.Client, snapshotLifecyclePolicyName string) (ctrl.Result, error) {
 	res, err := esClient.SlmDeleteLifecycle(snapshotLifecyclePolicyName)
 	if err != nil || res.IsError() {
-		return utils.GetRequeueResult(), err
+		return HandleDeleteResponse(err, res)
 	}
 	return ctrl.Result{}, nil
 }

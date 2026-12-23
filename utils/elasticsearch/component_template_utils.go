@@ -12,7 +12,7 @@ import (
 func DeleteComponentTemplate(esClient *elasticsearch.Client, componentTemplateName string) (ctrl.Result, error) {
 	res, err := esClient.Cluster.DeleteComponentTemplate(componentTemplateName)
 	if err != nil || res.IsError() {
-		return utils.GetRequeueResult(), err
+		return HandleDeleteResponse(err, res)
 	}
 	return ctrl.Result{}, nil
 }

@@ -16,7 +16,7 @@ import (
 func DeleteUser(esClient *elasticsearch.Client, userName string) (ctrl.Result, error) {
 	res, err := esClient.Security.DeleteUser(userName)
 	if err != nil || res.IsError() {
-		return utils.GetRequeueResult(), err
+		return HandleDeleteResponse(err, res)
 	}
 	return ctrl.Result{}, nil
 }

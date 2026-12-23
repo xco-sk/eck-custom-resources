@@ -11,7 +11,7 @@ import (
 func DeleteRole(esClient *elasticsearch.Client, roleName string) (ctrl.Result, error) {
 	res, err := esClient.Security.DeleteRole(roleName)
 	if err != nil || res.IsError() {
-		return utils.GetRequeueResult(), err
+		return HandleDeleteResponse(err, res)
 	}
 	return ctrl.Result{}, nil
 }

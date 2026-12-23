@@ -84,7 +84,7 @@ func DeleteIndexIfEmpty(esClient *elasticsearch.Client, indexName string) (ctrl.
 func DeleteIndex(esClient *elasticsearch.Client, indexName string) (ctrl.Result, error) {
 	res, deleteErr := esClient.Indices.Delete([]string{indexName})
 	if deleteErr != nil || res.IsError() {
-		return utils.GetRequeueResult(), deleteErr
+		return HandleDeleteResponse(deleteErr, res)
 	}
 	return ctrl.Result{}, nil
 }

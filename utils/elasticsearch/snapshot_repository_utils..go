@@ -11,7 +11,7 @@ import (
 func DeleteSnapshotRepository(esClient *elasticsearch.Client, repositoryName string) (ctrl.Result, error) {
 	res, err := esClient.Snapshot.DeleteRepository([]string{repositoryName})
 	if err != nil || res.IsError() {
-		return utils.GetRequeueResult(), err
+		return HandleDeleteResponse(err, res)
 	}
 	return ctrl.Result{}, nil
 }
