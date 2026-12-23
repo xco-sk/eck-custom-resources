@@ -1,6 +1,6 @@
 # Helm chart for eck-custom-resources
 
-![Version: 0.7.4](https://img.shields.io/badge/Version-0.7.4-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.7.4](https://img.shields.io/badge/AppVersion-0.7.4-informational?style=flat-square)
+[![Latest release](https://img.shields.io/github/v/release/xco-sk/eck-custom-resources)](https://github.com/xco-sk/eck-custom-resources/releases/latest)
 
 Helm chart for eck-custom-resources operator
 

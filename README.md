@@ -1,6 +1,6 @@
 # Custom resources for ECK
-[![docker-publish](https://github.com/xco-sk/eck-custom-resources/actions/workflows/docker-publish.yaml/badge.svg)](https://github.com/xco-sk/eck-custom-resources/actions/workflows/docker-publish.yaml)
-[![helm-publish](https://github.com/xco-sk/eck-custom-resources/actions/workflows/helm-publish.yml/badge.svg)](https://github.com/xco-sk/eck-custom-resources/actions/workflows/helm-publish.yml)
+[![ci](https://github.com/xco-sk/eck-custom-resources/actions/workflows/ci.yaml/badge.svg)](https://github.com/xco-sk/eck-custom-resources/actions/workflows/ci.yaml)
+[![release](https://github.com/xco-sk/eck-custom-resources/actions/workflows/release.yaml/badge.svg)](https://github.com/xco-sk/eck-custom-resources/actions/workflows/release.yaml)
 
 Kubernetes operator that enables the installation of various resources for
 Elasticsearch and Kibana.
