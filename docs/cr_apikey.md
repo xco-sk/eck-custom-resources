@@ -7,7 +7,10 @@ was chosen to avoid clash with RBAC resources.
 
 API key resource lifecycle is simple - when the apikey is created, it will create k8s secret object with name defined in `metadata.name` that contained an encoded API key value from ES, when the apikey is deleted from K8s, 
 it is also deleted from ES including the k8s secret object created during creation process.
-Creation of new resource is reconciled using `POST /_security/apikey/` API. Deletion is done using `DELETE /_security/api_key` to invalidate the API key.
+Creation of new resource is reconciled using `POST /_security/api_key` API. The key is created once: while the generated k8s secret holds a key, later changes of `spec.body` are not applied.
+Deletion is done using `DELETE /_security/api_key` to invalidate the API key.
+The key is identified by the id stored in the generated k8s secret. If that secret is missing, all API keys with the name from `spec.body`
+that are owned by the operator's Elasticsearch user are invalidated.
 
 See [Create API keys API](https://www.elastic.co/guide/en/elasticsearch/reference/current/security-api-create-api-key.html) [Delete API keys API](https://www.elastic.co/guide/en/elasticsearch/reference/current/security-api-invalidate-api-key.html)
 in official documentation.
