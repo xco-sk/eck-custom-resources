@@ -11,7 +11,7 @@ import (
 func DeleteIngestPipeline(esClient *elasticsearch.Client, ingestPipelineId string) (ctrl.Result, error) {
 	res, err := esClient.Ingest.DeletePipeline(ingestPipelineId)
 	if err != nil || res.IsError() {
-		return utils.GetRequeueResult(), err
+		return HandleDeleteResponse(err, res)
 	}
 	return ctrl.Result{}, nil
 }

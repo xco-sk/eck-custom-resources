@@ -39,6 +39,41 @@ helm install eck-cr eck-custom-resources/eck-custom-resources-operator
 ```
 Configuration options are documented in [chart README file](charts/eck-custom-resources-operator/README.md)
 
+## Resource deletion
+
+Every managed resource carries a finalizer, so deleting the Kubernetes object also
+deletes its counterpart in Elasticsearch or Kibana. If that call fails the object
+stays in `Terminating` and is retried, rather than disappearing and leaving the
+remote object behind.
+
+Because a blocked finalizer also blocks deletion of the namespace holding it, the
+operator releases the finalizer without attempting remote deletion when the call
+could never succeed:
+
+- the target `ElasticsearchInstance` / `KibanaInstance` no longer exists
+- the referenced authentication or certificate secret no longer exists
+- the target instance has `enabled: false`
+
+A resource that is already absent from Elasticsearch or Kibana (HTTP 404) counts as
+deleted, so re-deleting never wedges.
+
+To keep a resource in Elasticsearch or Kibana while removing the Kubernetes object,
+annotate it:
+
+```yaml
+metadata:
+  annotations:
+    eck.github.com/skip-remote-delete: "true"
+```
+
+Anything else - a cluster that is unreachable, credentials without delete
+permission, a resource still referenced by another - keeps the object in
+`Terminating` until it is resolved. To force it through, remove the finalizer:
+
+```shell
+kubectl patch <kind> <name> --type=merge -p '{"metadata":{"finalizers":[]}}'
+```
+
 ## Upgrade guide
 
 ### From 0.7.0 to 0.7.1
