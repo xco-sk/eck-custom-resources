@@ -40,6 +40,19 @@ clusterRole:
   # -- If not set and create is true, a name is generated using the fullname template
   name: ""
 
+crdUpgradeJob:
+  # -- Update the CRDs before each helm upgrade, since Helm itself only installs them. If disabled, apply the CRDs before upgrading
+  enabled: true
+  image:
+    # -- Image with kubectl
+    repository: registry.k8s.io/kubectl
+    # -- Tag of the kubectl image
+    tag: v1.38.0
+    # -- Pull policy of the kubectl image
+    pullPolicy: IfNotPresent
+  # -- Limits and requests of the job
+  resources: {}
+
 # -- Pod annotation
 podAnnotations: {}
 

@@ -45,6 +45,11 @@ helm uninstall eck-cr
 | clusterRole.annotations | object | `{}` | Annotations to add to the service account |
 | clusterRole.create | bool | `true` | Specifies whether a service account should be created |
 | clusterRole.name | string | `""` | If not set and create is true, a name is generated using the fullname template |
+| crdUpgradeJob.enabled | bool | `true` | Update the CRDs before each helm upgrade, since Helm itself only installs them. If disabled, apply the CRDs before upgrading |
+| crdUpgradeJob.image.pullPolicy | string | `"IfNotPresent"` | Pull policy of the kubectl image |
+| crdUpgradeJob.image.repository | string | `"registry.k8s.io/kubectl"` | Image with kubectl |
+| crdUpgradeJob.image.tag | string | `"v1.38.0"` | Tag of the kubectl image |
+| crdUpgradeJob.resources | object | `{}` | Limits and requests of the job |
 | elasticsearch | object | `{"authentication":{"usernamePasswordSecret":{"secretName":"quickstart-es-elastic-user","userName":"elastic"}},"certificate":{"certificateKey":"ca.crt","secretName":"quickstart-es-http-certs-public"},"enabled":true,"url":"https://quickstart-es-http:9200"}` | Configuration of Default Elasticsearch cluster to which the Custom resources are deployed. Can stay empty if you want to only use the ElasticsearchInstance CRD approach |
 | elasticsearch.authentication.usernamePasswordSecret.secretName | string | `"quickstart-es-elastic-user"` | Name of the Secret containing password for user that is used to manage deployed resources. Should be in the `username: password` format. |
 | elasticsearch.authentication.usernamePasswordSecret.userName | string | `"elastic"` | Username of user that is used to manage deployed resources |
