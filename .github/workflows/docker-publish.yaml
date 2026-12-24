@@ -1,14 +1,20 @@
 name: docker-publish
 
 on:
-  push:
-    tags:
-      - 'v*.*.*'
+  workflow_call:
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: true
+      DOCKERHUB_TOKEN:
+        required: true
   workflow_dispatch:
     inputs:
       tag:
         description: 'Image tag to publish (e.g. 0.8.0-es9)'
         required: true
+
+permissions:
+  contents: read
 
 jobs:
   docker:
@@ -16,22 +22,20 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Validate manual image tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ inputs.tag }}
+        run: '[[ "$TAG" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]'
       - name: Docker meta
         id: meta
         uses: docker/metadata-action@v6
         with:
-          # list of Docker images to use as base name for tags
-          # Set the DOCKERHUB_IMAGE repository variable to override.
-          images: |
-            ${{ vars.DOCKERHUB_IMAGE || 'xcosk/eck-custom-resources' }}
-          # generate Docker tags based on the following events/attributes
+          images: ${{ vars.DOCKERHUB_IMAGE || 'xcosk/eck-custom-resources' }}
           tags: |
-            type=schedule
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
+            type=semver,pattern={{version}},enable=${{ github.event_name == 'push' }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ github.event_name == 'push' }}
+            type=semver,pattern={{major}},enable=${{ github.event_name == 'push' }}
             type=sha
             type=raw,value=${{ inputs.tag }},enable=${{ github.event_name == 'workflow_dispatch' }}
       - name: Set up QEMU

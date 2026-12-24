@@ -1,0 +1,87 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+# Serialize updates to Docker aliases and the shared Helm index.
+concurrency:
+  group: operator-releases
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: '!github.event.deleted'
+    uses: ./.github/workflows/ci.yaml
+
+  docker:
+    needs: check
+    uses: ./.github/workflows/docker-publish.yaml
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  publish:
+    needs: docker
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: pages
+      - uses: actions/download-artifact@v4
+        with:
+          name: helm-chart
+          path: dist
+      - uses: azure/setup-helm@v5
+        with:
+          version: v3.19.0
+      - name: Publish operator and chart together
+        shell: bash
+        run: |
+          tag="$GITHUB_REF_NAME"
+          package="eck-custom-resources-operator-${tag#v}.tgz"
+          # Only a successful lookup can establish that a release or asset is missing.
+          state=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -r --arg tag "$tag" --arg package "$package" '
+              .[] | select(.tag_name == $tag) |
+              if .draft then "draft"
+              elif any(.assets[]; .name == $package) then "published"
+              else "missing-asset" end')
+          if [[ -z "$state" ]]; then
+            flags=()
+            if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
+            gh release create "$tag" "dist/$package" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "Operator $tag" --generate-notes "${flags[@]}"
+          elif [[ "$state" == missing-asset ]]; then
+            gh release upload "$tag" "dist/$package" --repo "$GITHUB_REPOSITORY"
+          elif [[ "$state" == published ]]; then
+            # Reuse the published bytes so the index digest stays valid.
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$package" --dir dist --clobber
+          else
+            echo "::error::Resolve the draft or duplicate releases for $tag before updating the Helm index."
+            exit 1
+          fi
+      - name: Update Helm repository
+        run: |
+          helm repo index dist --merge pages/index.yaml \
+            --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          cp dist/index.yaml pages/index.yaml
+          cd pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish chart for $GITHUB_REF_NAME"
+            git push origin HEAD:gh-pages
+          fi
+          # Pushes made with GITHUB_TOKEN don't trigger branch-based Pages builds.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"

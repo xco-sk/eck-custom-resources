@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ${{ vars.DOCKERHUB_IMAGE || 'xcosk/eck-custom-resources' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Determine chart version
+        run: |
+          version=0.0.0-dev
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version=${GITHUB_REF_NAME#v}
+            bash hack/check-version.sh "$version"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Generate manifests, vet and test
+        run: make test TEST_FLAGS=-count=1
+      - name: Generate Helm documentation
+        run: make helm-docs
+      - name: Verify generated files
+        run: |
+          git diff --exit-code
+          untracked=$(git ls-files --others --exclude-standard -- config/crd/bases apis 'charts/*/README.md')
+          if [[ -n "$untracked" ]]; then
+            echo "Untracked files found after generation. Commit the missing files:"
+            printf '%s\n' "$untracked"
+            exit 1
+          fi
+      - uses: azure/setup-helm@v5
+        with:
+          version: v3.19.0
+      - name: Package and verify chart
+        run: |
+          chart=charts/eck-custom-resources-operator
+          cp config/crd/bases/*.yaml "$chart/crds/"
+          if [[ "$(yq '.image.repository' "$chart/values.yaml")" != "$IMAGE" ]]; then
+            yq -i '.image.repository = strenv(IMAGE)' "$chart/values.yaml"
+            make helm-docs
+          fi
+          helm lint "$chart"
+          helm package "$chart" --version "$VERSION" --app-version "$VERSION" --destination dist
+          helm template check dist/*.tgz --show-only templates/deployment.yaml > deployment.yaml
+          grep -Fq "image: \"$IMAGE:$VERSION\"" deployment.yaml
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: helm-chart
+          path: dist/*.tgz
+          if-no-files-found: error
