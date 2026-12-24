@@ -71,3 +71,13 @@ Create the name of the cluster role to use
 {{- default "default" .Values.clusterRole.name }}
 {{- end }}
 {{- end }}
+
+{{/*
+Labels of the CRD upgrade job. They must not match the selector of the operator Deployment and Service.
+*/}}
+{{- define "eck-custom-resources-operator.crdUpgradeJobLabels" -}}
+helm.sh/chart: {{ include "eck-custom-resources-operator.chart" . }}
+app.kubernetes.io/name: {{ include "eck-custom-resources-operator.name" . | trunc 58 | trimSuffix "-" }}-crds
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end }}

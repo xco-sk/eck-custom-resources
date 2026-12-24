@@ -55,6 +55,12 @@ jobs:
           helm package "$chart" --version "$VERSION" --app-version "$VERSION" --destination dist
           helm template check dist/*.tgz --show-only templates/deployment.yaml > deployment.yaml
           grep -Fq "image: \"$IMAGE:$VERSION\"" deployment.yaml
+      - name: Upgrade the previous chart on a kind cluster
+        run: |
+          docker build --tag "$IMAGE:upgrade-test" .
+          kind create cluster --name upgrade-test --wait 2m
+          kind load docker-image "$IMAGE:upgrade-test" --name upgrade-test
+          hack/test-chart-upgrade.sh kind-upgrade-test dist/*.tgz "$IMAGE" upgrade-test
       - uses: actions/upload-artifact@v4
         if: github.ref_type == 'tag'
         with:

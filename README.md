@@ -41,6 +41,16 @@ Configuration options are documented in [chart README file](charts/eck-custom-re
 
 ## Upgrade guide
 
+### CRDs
+`helm upgrade` runs a job that updates the CRDs before the operator is upgraded. The account running Helm must be allowed
+to create the ClusterRole of this job, and the cluster must be able to pull `registry.k8s.io/kubectl` or the image set in
+`crdUpgradeJob.image`.
+
+With `crdUpgradeJob.enabled=false`, apply the CRDs before each upgrade from a checkout of the released tag:
+```
+kubectl apply --server-side --force-conflicts -f config/crd/bases/
+```
+
 ### From 0.7.0 to 0.7.1
 Existing `ComponentTemplate` CRD was fixed. To apply the CRD, run:
 ```
