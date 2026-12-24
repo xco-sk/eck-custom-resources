@@ -28,9 +28,18 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Generate manifests, vet and test
+        run: make test TEST_FLAGS=-count=1
+      - name: Generate Helm documentation
+        run: make helm-docs
+      - name: Verify generated files
         run: |
-          make test TEST_FLAGS=-count=1
-          git diff --exit-code -- config/crd/bases
+          git diff --exit-code
+          untracked=$(git ls-files --others --exclude-standard -- config/crd/bases apis 'charts/*/README.md')
+          if [[ -n "$untracked" ]]; then
+            echo "Untracked files found after generation. Commit the missing files:"
+            printf '%s\n' "$untracked"
+            exit 1
+          fi
       - uses: azure/setup-helm@v5
         with:
           version: v3.19.0
@@ -38,7 +47,10 @@ jobs:
         run: |
           chart=charts/eck-custom-resources-operator
           cp config/crd/bases/*.yaml "$chart/crds/"
-          yq -i '.image.repository = strenv(IMAGE)' "$chart/values.yaml"
+          if [[ "$(yq '.image.repository' "$chart/values.yaml")" != "$IMAGE" ]]; then
+            yq -i '.image.repository = strenv(IMAGE)' "$chart/values.yaml"
+            make helm-docs
+          fi
           helm lint "$chart"
           helm package "$chart" --version "$VERSION" --app-version "$VERSION" --destination dist
           helm template check dist/*.tgz --show-only templates/deployment.yaml > deployment.yaml

@@ -45,17 +45,30 @@ jobs:
         with:
           version: v3.19.0
       - name: Publish operator and chart together
+        shell: bash
         run: |
           tag="$GITHUB_REF_NAME"
           package="eck-custom-resources-operator-${tag#v}.tgz"
-          # Reuse the published bytes on retry so the index digest stays valid.
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$package" --dir dist --clobber
-          else
+          # Only a successful lookup can establish that a release or asset is missing.
+          state=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -r --arg tag "$tag" --arg package "$package" '
+              .[] | select(.tag_name == $tag) |
+              if .draft then "draft"
+              elif any(.assets[]; .name == $package) then "published"
+              else "missing-asset" end')
+          if [[ -z "$state" ]]; then
             flags=()
             if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
             gh release create "$tag" "dist/$package" --repo "$GITHUB_REPOSITORY" \
               --verify-tag --title "Operator $tag" --generate-notes "${flags[@]}"
+          elif [[ "$state" == missing-asset ]]; then
+            gh release upload "$tag" "dist/$package" --repo "$GITHUB_REPOSITORY"
+          elif [[ "$state" == published ]]; then
+            # Reuse the published bytes so the index digest stays valid.
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$package" --dir dist --clobber
+          else
+            echo "::error::Resolve the draft or duplicate releases for $tag before updating the Helm index."
+            exit 1
           fi
       - name: Update Helm repository
         run: |

@@ -111,10 +111,7 @@ metrics:
     # -- Metrics service port
     port: 8080
   serviceMonitor:
-    # --  Extra labels for the ServiceMonitor
-    # --  Normally used for prometheus operator to detect the servicemonitor if deployed to different namespace
-    # labels:
-    #   release: prometheus-operator
+    # -- Labels for Prometheus to select this ServiceMonitor, for example `release: prometheus-operator`.
     labels: {}
     # -- Namespace of the ServiceMonitor
     namespace: ""
