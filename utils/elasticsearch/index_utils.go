@@ -123,42 +123,49 @@ func CreateIndex(esClient *elasticsearch.Client, index v1alpha1.Index) (ctrl.Res
 }
 
 func UpdateIndex(esClient *elasticsearch.Client, index v1alpha1.Index, eventRecorder record.EventRecorder) (ctrl.Result, error) {
-	var updatedBody map[string]interface{}
+	var updatedBody struct {
+		Settings map[string]interface{} `json:"settings"`
+		Mappings map[string]interface{} `json:"mappings"`
+	}
 	err := json.NewDecoder(strings.NewReader(index.Spec.Body)).Decode(&updatedBody)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
 
-	whitelistedUpdatedBody := make(map[string]interface{})
-	for _, updatable := range UpdatableSettings {
-		whitelistedUpdatedBody[updatable] = updatedBody["settings"].(map[string]interface{})[updatable]
+	if updatedBody.Settings != nil {
+		whitelistedUpdatedBody := make(map[string]interface{})
+		for _, updatable := range UpdatableSettings {
+			whitelistedUpdatedBody[updatable] = updatedBody.Settings[updatable]
+		}
+
+		marshalledSettings, err := json.Marshal(whitelistedUpdatedBody)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		settingsRes, settingsErr := esClient.Indices.PutSettings(
+			strings.NewReader(string(marshalledSettings)),
+			esClient.Indices.PutSettings.WithIndex(index.Name),
+		)
+		if settingsErr != nil || settingsRes.IsError() {
+			return utils.GetRequeueResult(), GetClientErrorOrResponseError(settingsErr, settingsRes)
+		}
+		eventRecorder.Event(&index, "Normal", "Index settings updated", fmt.Sprintf("Index settings successfuly updated for %s", index.Name))
 	}
 
-	marshalledSettings, err := json.Marshal(whitelistedUpdatedBody)
-	if err != nil {
-		return ctrl.Result{}, err
+	if updatedBody.Mappings != nil {
+		marshalledMapping, err := json.Marshal(updatedBody.Mappings)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		mappingRes, mappingErr := esClient.Indices.PutMapping(
+			[]string{index.Name},
+			strings.NewReader(string(marshalledMapping)),
+		)
+		if mappingErr != nil || mappingRes.IsError() {
+			return utils.GetRequeueResult(), GetClientErrorOrResponseError(mappingErr, mappingRes)
+		}
+		eventRecorder.Event(&index, "Normal", "Index mapping updated", fmt.Sprintf("Index mapping successfuly updated for %s", index.Name))
 	}
-	settingsRes, settingsErr := esClient.Indices.PutSettings(
-		strings.NewReader(string(marshalledSettings)),
-		esClient.Indices.PutSettings.WithIndex(index.Name),
-	)
-	if settingsErr != nil || settingsRes.IsError() {
-		return utils.GetRequeueResult(), GetClientErrorOrResponseError(settingsErr, settingsRes)
-	}
-	eventRecorder.Event(&index, "Normal", "Index settings updated", fmt.Sprintf("Index settings successfuly updated for %s", index.Name))
-
-	marshalledMapping, err := json.Marshal(updatedBody["mappings"])
-	if err != nil {
-		return ctrl.Result{}, err
-	}
-	mappingRes, mappingErr := esClient.Indices.PutMapping(
-		[]string{index.Name},
-		strings.NewReader(string(marshalledMapping)),
-	)
-	if mappingErr != nil || mappingRes.IsError() {
-		return utils.GetRequeueResult(), GetClientErrorOrResponseError(mappingErr, mappingRes)
-	}
-	eventRecorder.Event(&index, "Normal", "Index mapping updated", fmt.Sprintf("Index mapping successfuly updated for %s", index.Name))
 
 	return ctrl.Result{}, nil
 }
